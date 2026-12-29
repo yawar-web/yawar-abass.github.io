@@ -6,7 +6,7 @@ An original walking game set in the Kashmir valley.
 2. Actions tab > "Bake map" > Run workflow (downloads the real map and three.js).
 3. Settings > Pages > deploy from the main branch.
 
-Controls: left pad or WASD to move, drag to look, E to open or talk, ₹ or J for work.
+Controls: stick or WASD/arrows (full push or Shift runs). ✋/E use, ⤒/Space jump, 🚗/F car, ❄/T snowball, 🔁/Q swap, 🍎/X eat, ₹/J job.
 
 Map data © OpenStreetMap contributors (ODbL).
 

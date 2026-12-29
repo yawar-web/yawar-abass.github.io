@@ -18,7 +18,7 @@ function shell(shape,width,m,g,mud){const geo=new T.ExtrudeGeometry(shape,{depth
  const o=new T.Mesh(geo,m);o.castShadow=true;g.add(o);return o}
 function build(kind){const[l,w,belt,roof,cr,cf,rs,fs,r,col]=SPEC[kind],g=new T.Group,h=l/2;
  const paint=new T.MeshPhongMaterial({vertexColors:true,shininess:90,specular:0x999999,envMap:env(),reflectivity:.25,combine:T.MixOperation});
- const glassM=new T.MeshPhongMaterial({color:0x29404d,shininess:120,envMap:env(),reflectivity:.55,combine:T.MixOperation});
+ const glassM=new T.MeshPhongMaterial({transparent:true,opacity:.6,color:0x29404d,shininess:120,envMap:env(),reflectivity:.55,combine:T.MixOperation});
  const s=new T.Shape();s.moveTo(-h,r);s.lineTo(h-.1,r);s.quadraticCurveTo(h+.08,belt*.6,h-.15,belt*.8);s.quadraticCurveTo(h-.5,belt,cf,belt);s.lineTo(-h+.15,belt);s.quadraticCurveTo(-h-.05,belt*.85,-h,r);
  shell(s,w,paint,g,{c:col,top:r+.4});
  const c=new T.Shape();c.moveTo(cr,belt);c.quadraticCurveTo(cr,roof,cr+rs+.15,roof);c.lineTo(cf-fs,roof);c.lineTo(cf,belt);shell(c,w-.12,glassM,g);
@@ -46,8 +46,8 @@ function build(kind){const[l,w,belt,roof,cr,cf,rs,fs,r,col]=SPEC[kind],g=new T.G
  if(kind=="taxi")box(.3,.18,.5,mat(0xf5c518),-.3,roof+.2,0,g);
  if(kind=="auto")box(1.7,.14,w,mat(0xf5c518),-.3,roof+.14,0,g);
  if(kind=="truck"){box(4.1,1.5,w,mat(0xa8552a),-1.1,belt+.75,0,g);for(const[y,cl]of[[.3,0x1d7a4c],[.75,0xf0c02a],[1.2,0x1f4f9c]])box(4.14,.14,w+.03,mat(cl),-1.1,belt+y,0,g)}
- return g}
-function vehicle(kind){const o=(protos[kind]||(protos[kind]=build(kind))).clone();o.userData={wipers:[],wheels:[]};o.traverse(n=>{if(n.name=="wiper")o.userData.wipers.push(n);if(n.name=="wheel")o.userData.wheels.push(n)});world.add(o);return o}
+ const br=new T.Group;br.name="brake";br.visible=false;for(const z of[-.75,.75])box(.1,.26,.3,mat(0xff2020,{emissive:0xff0000}),-h-.04,belt*.75,z*w/1.7,br);g.add(br);return g}
+function vehicle(kind){const o=(protos[kind]||(protos[kind]=build(kind))).clone();o.userData={wipers:[],wheels:[]};o.traverse(n=>{if(n.name=="wiper")o.userData.wipers.push(n);if(n.name=="wheel")o.userData.wheels.push(n);if(n.name=="brake")o.userData.brake=n});world.add(o);return o}
 function face(i){return faces[i]||(faces[i]=new T.MeshLambertMaterial({map:new T.CanvasTexture(canvas(128,64,g=>{
  g.fillStyle=["#e8b996","#d9a57e","#c68c66","#eec4a4"][i%4];g.fillRect(0,0,128,64);const cx=32,dx=7+i%3*2;
  g.fillStyle=["#1b120c","#3b2413","#4a5a3a"][i%3];for(const s of[-1,1]){g.fillRect(cx+s*dx-2,27,4,3+i%2);g.fillRect(cx+s*dx-4,21+i%3,8,2)}
@@ -75,5 +75,5 @@ function bubble(t){return bubbles[t]||(bubbles[t]=new T.SpriteMaterial({map:new 
 function animate(ms){const wet=wx=="rain"||wx=="snow";
  for(const m of movers){const o=m.o,u=o.userData,d=Math.hypot(o.position.x-P.x,o.position.z-P.z);o.visible=d<(m.car?160:80);if(!o.visible)continue;
   if(m.car){const a=wet?(Math.sin(ms/220)*.9):1.35;u.wipers.forEach(w=>w.rotation.x=a);u.wheels.forEach(w=>w.rotation.z=-m.t*40)}
-  else{const s=Math.sin(ms/150+u.phase)*.5;u.legs[0].rotation.z=u.arms[1].rotation.z=s;u.legs[1].rotation.z=u.arms[0].rotation.z=-s;
+  else{const s=m.v?Math.sin(ms/150+u.phase)*.5:0;u.legs[0].rotation.z=u.arms[1].rotation.z=s;u.legs[1].rotation.z=u.arms[0].rotation.z=-s;
    const talk=d<9&&(ms/1000+u.phase)%11<3;if(talk&&!u.b){u.b=new T.Sprite(bubble(chat()));u.b.scale.set(1.6,.4,1);u.b.position.y=2.15;o.add(u.b)}else if(!talk&&u.b){o.remove(u.b);u.b=null}}}}
