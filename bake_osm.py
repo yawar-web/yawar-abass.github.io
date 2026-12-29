@@ -34,10 +34,4 @@ for name,rx in D.items():
 places["Srinagar"]=[34.0725,74.8100]
 os.makedirs("data",exist_ok=True)
 for k,v in tiles.items(): json.dump(v,open(f"data/{k}.json","w"),ensure_ascii=False,separators=(",",":"))
-size=lambda k:os.path.getsize(f"data/{k}.json")
-total=sum(map(size,tiles))
-for k in sorted(tiles,key=size,reverse=True):
-    if total<90e6: break
-    total-=size(k);tiles[k]["b"]=tiles[k]["b"][::3];json.dump(tiles[k],open(f"data/{k}.json","w"),ensure_ascii=False,separators=(",",":"));total+=size(k)
-print("map MB",total/1e6,"largest MB",max(map(size,tiles))/1e6)
 json.dump({"tiles":list(tiles),"places":places},open("data/index.json","w"))
