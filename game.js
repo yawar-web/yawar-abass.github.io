@@ -46,10 +46,9 @@ function interior(h){const g=new T.Group,[x,z]=h.c,shape=new T.Shape(h.pts.map(p
  if(/hospital/.test(h.kind))for(const i of[-2,0,2]){box(.9,.5,2,M(0xffffff),x+i,.3,z,g)}
  else if(/police/.test(h.kind)){box(2,.9,.9,wood,x,.45,z,g);box(.5,1.7,.3,M(0x8a7d55),x,.85,z-1,g)}
  else if(/mosque|shrine/.test(h.kind))for(let i=-2;i<3;i++)box(.7,.05,3,M(0x7a1f2b),x+i*.8,.07,z,g);
- else if(/shop|market|fuel/.test(h.kind)){box(2.4,1,.6,wood,x,.5,z,g);person(x,z-.8,g);for(let i=-3;i<4;i++)box(.3,.3,.3,M(R()*0xffffff),x+i*.34,1.15,z,g)}
+ else if(/shop|market|fuel/.test(h.kind)){box(2.4,1,.6,wood,x,.5,z,g);person(x,z-.8,g,"shop").rotation.y=-Math.PI/2;for(let i=-3;i<4;i++)box(.3,.3,.3,M(R()*0xffffff),x+i*.34,1.15,z,g)}
  else{box(2.4,.08,1.8,M(0x8e2f3c),x,.08,z,g);box(.4,.45,.4,M(0xb08d57),x,.3,z,g)}
  world.add(g);return g}
-function person(x,z,p=world){const g=new T.Group,c=[0x4a5568,0x6b4f3a,0x2f5d62,0x7d2e46][R()*4|0];const b=new T.Mesh(new T.CylinderGeometry(.2,.36,1.3,8),M(c));b.position.y=.65;g.add(b);const hd=new T.Mesh(new T.SphereGeometry(.17,8,6),M(0xc8906a));hd.position.y=1.5;g.add(hd);box(.3,.1,.3,M(0x222222),0,1.66,0,g);g.position.set(x,0,z);p.add(g);return g}
 function addRoad(type,bridge,p){const w=/trunk|primary/.test(type)?4.5:/foot|path|steps/.test(type)?.8:2.6,y=bridge?.35:.05+w*.004,v=[];
  for(let i=1;i<p.length;i++){const[a,b]=[p[i-1],p[i]],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l*w,nz=dx/l*w;
   v.push(a[0]+nx,y,a[1]+nz,a[0]-nx,y,a[1]-nz,b[0]+nx,y,b[1]+nz,b[0]+nx,y,b[1]+nz,a[0]-nx,y,a[1]-nz,b[0]-nx,y,b[1]-nz)}
@@ -58,8 +57,7 @@ function chinar(x,z){box(.5,3,.5,wood,x,1.5,z,world);const c=new T.Mesh(new T.Ic
 function populate(){const n={};roads.filter(r=>r.major).forEach(r=>r.p.forEach(p=>{const k=p.map(Math.round);n[k]=(n[k]||0)+1}));
  Object.keys(n).filter(k=>n[k]>2).slice(0,20).forEach(k=>{const[x,z]=k.split(",").map(Number);box(.15,4,.15,wood,x+4,2,z+4,world);lights.push({x,z,m:box(.5,.5,.5,M(0),x+4,4.2,z+4,world)})});
  if(!roads.length)return;
- for(let i=0;i<(sun>.1?50:12);i++){const r=roads[R()*roads.length|0],car=i%3==0;let o;
-  if(car){o=new T.Group;const bus=i%9==0;box(bus?5:2.6,bus?1.8:.9,1.5,M([0xf2f2f2,0x2b6cb0,0xe0a92e][R()*3|0]),0,bus?1.3:.8,0,o);world.add(o)}else o=person(0,0);
+ for(let i=0;i<(sun>.1?50:12);i++){const r=roads[R()*roads.length|0],car=i%3==0;const o=car?vehicle(KINDS[i/3%11]):person(0,0);
   movers.push({o,r,i:1,t:R(),car,v:car?8:1.2})}
  for(let i=0;i<40;i++){const r=roads[R()*roads.length|0],p=r.p[R()*r.p.length|0];chinar(p[0]+8,p[1]+8)}}
 const P={x:0,z:0,a:0};let money=0,chapter=0,target=null,index=null,loading=false,cur="";
@@ -79,7 +77,7 @@ function go(d){const c=index?index.places[d]:null;[P.x,P.z]=c?xz(c):[0,4];if(c)l
 let tmr;function say(t){$("say").textContent=t;$("say").style.display="block";clearTimeout(tmr);tmr=setTimeout(()=>$("say").style.display="none",6000);if(!ac)music()}
 const tr=k=>L[$("lang").value][k],near=(c,d)=>Math.hypot(c[0]-P.x,c[1]-P.z)<d;
 function use(){const d=doors.find(d=>near(d.c,2.6));if(d){d.open=!d.open;d.piv.rotation.y=d.base+(d.open?1.7:0);if(d.seg){d.open?walls.splice(walls.indexOf(d.seg),1):walls.push(d.seg)}return}
- if(houses.some(h=>/shop|market/.test(h.kind)&&near(h.c,5)))say(tr("shop"));else if(movers.some(m=>!m.car&&near([m.o.position.x,m.o.position.z],4)))say(tr("hi"))}
+ if(houses.some(h=>/shop|market/.test(h.kind)&&near(h.c,5)))say(tr("shop"));else if(movers.some(m=>!m.car&&near([m.o.position.x,m.o.position.z],4)))say(chat())}
 function job(){if(target)return;const l=pois.filter(p=>!near(p.c,30));if(!l.length)return;target=l[R()*l.length|0];say(tr("job")+" → "+target.name)}
 $("use").onclick=use;$("job").onclick=job;
 const keys={};onkeydown=e=>{keys[e.key]=1;if(e.key=="e")use();if(e.key=="j")job()};onkeyup=e=>keys[e.key]=0;
@@ -99,7 +97,8 @@ let last=0;function frame(ms){requestAnimationFrame(frame);const dt=Math.min(.05
  for(const m of movers){const a=m.r.p[m.i-1],b=m.r.p[m.i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
   const stop=m.car&&red&&lights.some(q=>Math.hypot(q.x-m.o.position.x,q.z-m.o.position.z)<8&&Math.hypot(q.x-m.o.position.x,q.z-m.o.position.z)>4);
   if(!stop)m.t+=m.v*dt/l;if(m.t>1){m.t=0;m.i=m.i+1<m.r.p.length?m.i+1:1;continue}
-  const off=m.car?1.2:2.4;m.o.position.set(a[0]+(b[0]-a[0])*m.t-(b[1]-a[1])/l*off,0,a[1]+(b[1]-a[1])*m.t+(b[0]-a[0])/l*off);m.o.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0])}
+  const off=m.car?-1.4:3.2;m.o.position.set(a[0]+(b[0]-a[0])*m.t-(b[1]-a[1])/l*off,0,a[1]+(b[1]-a[1])*m.t+(b[0]-a[0])/l*off);m.o.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0])}
+ animate(ms);
  if(fall){for(let i=1;i<pa.length;i+=3){pa[i]-=dt*(wx=="rain"?14:2);if(pa[i]<0)pa[i]=20}pg.attributes.position.needsUpdate=true;parts.position.set(P.x,0,P.z)}
  if(target&&near(target.c,8)){money+=150;target=null;const c=story[chapter++%10];say(tr("done")+($("lang").value=="en"?" "+c[1]:""))}
  if(index&&!loading){const lat=O[0]-P.z/111000,lon=O[1]+P.x/92200;if(Math.floor(lat/.01)+"_"+Math.floor(lon/.01)!=cur)loadAt(lat,lon)}
