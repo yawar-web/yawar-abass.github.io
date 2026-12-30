@@ -1,12 +1,111 @@
-<!doctype html><meta charset="utf-8"><title>Yarbal</title><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<style>body{margin:0;overflow:hidden;font:16px/1.7 "Noto Naskh Arabic",Georgia,serif;touch-action:none;color:#f3efe2}
-.p{position:fixed;background:#17343bdd;border-bottom:3px solid #b4532a;padding:6px 12px}
-#hud{top:0;left:0;right:0;display:flex;gap:12px;flex-wrap:wrap}#say{left:10%;right:10%;top:110px;text-align:center;display:none}
-button,select{font:inherit;background:#6b3f24;color:#fff;border:1px solid #d9b77c;padding:6px 12px}
-#pad{position:fixed;left:20px;bottom:20px;width:130px;height:130px;border-radius:50%;border:2px solid #fff8}
-#btn{position:fixed;right:12px;bottom:20px;display:grid;grid-template-columns:repeat(2,56px);gap:8px}#btn button{height:52px;border-radius:50%;padding:0}</style>
-<div id="hud" class="p"><b>یارٕ بَل Yarbal</b><span id="info"></span><select id="lang"><option value="ks">کٲشُر</option><option value="en">English</option><option value="ur">اردو</option></select><select id="dist"></select></div>
-<div id="say" class="p"></div><div id="pad"></div><div id="btn"></div>
-<script src="vendor/three.min.js"></script><script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
-<script src="models.js"></script>
-<script src="game.js"></script>
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Srinagar, a low-poly city map</title>
+<meta name="claude:search" content="A stylized low-poly 3D map of Srinagar, Kashmir, with the Jhelum river, bridges, Dal Lake, old-city houses, markets, chinar trees, traffic and snowy mountains. Orbit the city, jump to mission areas, or drive a car like a small open-world game.">
+<style>:root{--bg:#17343be8;--fg:#f6f0e0;--ac:#c0592f}
+body{margin:0;overflow:hidden;background:#a9d4ee;font:14px/1.5 Georgia,serif;touch-action:none;color:var(--fg)}
+canvas{display:block}.p{position:fixed;background:var(--bg);border-radius:8px;padding:8px}
+#top{left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;background:var(--ac);color:var(--fg);border:0;border-radius:6px;padding:8px 10px}
+#msg{left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);max-width:55%}
+#pad{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);display:none;grid-template-columns:repeat(3,56px);gap:6px}#pad button{height:56px}</style>
+<div id="top" class="p"><b>Srinagar · سرینگر</b><button id="mode">Drive</button></div>
+<div id="msg" class="p">Drag to turn, pinch or scroll to zoom. Pick a mission area.</div>
+<div id="pad"><span></span><button data-k="w">▲</button><span></span><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=i=>document.getElementById(i),V=(x,z,y=0)=>new T.Vector3(x,y,z);
+let seed=7;const R=()=>(seed=seed*16807%2147483647)/2147483647,pick=a=>a[R()*a.length|0];
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;document.body.append(ren.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(55,1,1,2000);S.background=new T.Color(0xa9d4ee);S.fog=new T.Fog(0xcfe2ec,350,1100);
+S.add(new T.HemisphereLight(0xdcecff,0x7a6a4a,.65));
+const sun=new T.DirectionalLight(0xffdca8,.8);sun.position.set(180,220,120);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.001;Object.assign(sun.shadow.camera,{left:-240,right:240,top:240,bottom:-240,far:700});S.add(sun);
+const M=c=>new T.MeshLambertMaterial({color:c,flatShading:true});
+// gable roof: a unit triangular prism
+const tri=new T.Shape([new T.Vector2(-.5,0),new T.Vector2(.5,0),new T.Vector2(0,1)]);
+const roofG=new T.ExtrudeGeometry(tri,{depth:1,bevelEnabled:false});roofG.translate(0,0,-.5);
+const G={box:new T.BoxGeometry(1,1,1),roof:roofG,cone:new T.ConeGeometry(.5,1,7),pyr:new T.ConeGeometry(.707,1,4).rotateY(Math.PI/4),cyl:new T.CylinderGeometry(.5,.5,1,8),ico:new T.IcosahedronGeometry(.5,0)},bins={};
+const d=new T.Object3D();
+function add(g,c,x,y,z,sx,sy,sz,ry=0){d.position.set(x,y,z);d.scale.set(sx,sy,sz);d.rotation.set(0,ry,0);d.updateMatrix();(bins[g]||(bins[g]=[])).push([d.matrix.clone(),c])}
+function flat(pts,c,y){const s=new T.Shape(pts.map(p=>new T.Vector2(p.x,p.z))),m=new T.Mesh(new T.ShapeGeometry(s),M(c));m.material.side=2;m.rotation.x=Math.PI/2;m.position.y=y;m.receiveShadow=true;S.add(m)}
+flat([V(-420,-420),V(420,-420),V(420,420),V(-420,420)],0x8fae5d,0);
+const curve=(a,closed)=>new T.CatmullRomCurve3(a.map(p=>V(p[0],p[1])),closed);
+const taken=[]; // [x,z,radius] kept clear of houses
+function ribbon(cv,w,c,y,off=0){const n=160,l=[],r=[];for(let i=0;i<=n;i++){const u=i/n,p=cv.getPointAt(u),t=cv.getTangentAt(u),nx=t.z,nz=-t.x;
+ l.push(V(p.x+nx*(off+w/2),p.z+nz*(off+w/2)));r.push(V(p.x+nx*(off-w/2),p.z+nz*(off-w/2)));taken.push([p.x+nx*off,p.z+nz*off,w/2+3])}
+ flat(l.concat(r.reverse()),c,y)}
+// Jhelum, its bank roads and bridges
+const river=curve([[240,130],[140,100],[80,55],[25,38],[-30,10],[-80,0],[-130,-35],[-240,-50]]);
+ribbon(river,24,0xc9b48a,.08);ribbon(river,18,0x4a95ad,.14);
+const offset=(cv,o)=>new T.CatmullRomCurve3(Array.from({length:30},(_,i)=>{const p=cv.getPointAt(i/29),t=cv.getTangentAt(i/29);return V(p.x+t.z*o,p.z-t.x*o)}));
+const lanes=[offset(river,20),offset(river,-20),curve([[30,62],[70,20],[62,-45],[95,-22],[150,-30],[185,-75],[150,-135],[90,-140],[45,-100],[62,-45]]),curve([[-30,95],[30,62],[40,0],[62,-45],[20,-85],[-60,-95],[-130,-70],[-150,20],[-95,60]],true)];
+function road(cv){ribbon(cv,9,0x55575a,.3);const n=cv.getLength()/8|0;for(let i=0;i<n;i++){const p=cv.getPointAt(i/n),t=cv.getTangentAt(i/n);add("box",0xf3e9c4,p.x,.34,p.z,.3,.05,2.5,Math.atan2(t.x,t.z))}}
+lanes.forEach(road);
+[["Zero Bridge",.3],["Amira Kadal",.42],["Habba Kadal",.54],["Zaina Kadal",.64]].forEach(([name,u])=>{const p=river.getPointAt(u),t=river.getTangentAt(u),a=Math.atan2(t.z,-t.x);
+ add("box",0x7a4e2c,p.x,1,p.z,9,.8,42,a);for(const s of[-1,1]){add("box",0xa66b3c,p.x+Math.cos(a)*4.3*s,2,p.z-Math.sin(a)*4.3*s,.5,1.2,42,a);add("box",0x8b8378,p.x+t.z*5*s,.5,p.z-t.x*5*s,9,1,2,a)}
+ taken.push([p.x,p.z,18]);sign(name,p.x,9,p.z,14)});
+function sign(text,x,y,z,w){const c=document.createElement("canvas");c.width=512;c.height=96;const g=c.getContext("2d");g.fillStyle="#5a321c";g.fillRect(0,0,512,96);g.strokeStyle="#e2b566";g.lineWidth=8;g.strokeRect(6,6,500,84);g.fillStyle="#fbeec8";g.font="bold 38px Georgia";g.textAlign="center";g.fillText(text,256,62,470);
+ const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(w,w*96/512,1);S.add(s)}
+// Dal Lake, houseboats, shikaras
+const lake=[];for(let i=0;i<20;i++){const a=i/20*6.283,k=.85+R()*.2;lake.push(V(120+Math.cos(a)*52*k,-82+Math.sin(a)*40*k));}
+flat(lake,0x3f89a8,.2);taken.push([120,-82,52]);
+for(let i=0;i<9;i++){const x=88+i*8,z=-60-(i%3)*5;add("box",0x6d4126,x,1,z,5,1.6,13);add("box",0xb98352,x,2.8,z,4,2,10);add("roof",0x7c8f96,x,3.8,z,5,1.8,11);for(let j=-3;j<4;j+=2)add("box",0xf6d58b,x,2.9,z+j*1.3,4.1,1,.9)}
+for(let i=0;i<10;i++){const x=90+R()*60,z=-105+R()*30;add("box",0x5a331c,x,.6,z,1.4,.5,7,R()*3);add("box",0xc0392b,x,1.8,z,1.6,.3,2.2)}
+// landmarks
+function tower(x,z){add("box",0xb75c3c,x,8,z,5,16,5);add("box",0xf4ead2,x,14,z,5.3,4,5.3);for(const s of[-2.75,2.75]){add("ico",0x222222,x,14,z+s,2.4,2.4,.3);add("ico",0x222222,x+s,14,z,.3,2.4,2.4)}add("pyr",0x3f6d62,x,18.5,z,7,5,7);taken.push([x,z,9]);sign("Lal Chowk · لال چوک",x,25,z,20)}
+tower(48,70);
+// Jamia Masjid: courtyard, four halls, tiered spires
+for(const[x,z,w,l]of[[0,-15,34,6],[0,15,34,6],[-15,0,6,24],[15,0,6,24]]){add("box",0x9c5538,x-55,4,z-60,w,8,l);add("box",0x4f6e5a,x-55,8.6,z-60,w+2,1.2,l+2)}
+for(const[x,z]of[[0,-15],[0,15],[-15,0],[15,0]]){add("box",0x6b4128,x-55,11,z-60,7,4,7);add("pyr",0x4f6e5a,x-55,15,z-60,10,4,10);add("pyr",0x4f6e5a,x-55,19,z-60,4,6,4)}
+taken.push([-55,-60,26]);sign("Jamia Masjid · جامع مسجد",-55,26,-60,26);
+// Hari Parbat fort and Shankaracharya hill
+function hill(x,z,r,h){add("cone",0x6f8f4e,x,h/2,z,r*2,h,r*2);add("box",0xc9b79a,x,h*.82,z,r*.55,6,r*.4);add("pyr",0x8a7a68,x,h*.82+6,z,r*.3,6,r*.3);taken.push([x,z,r])}
+hill(-15,-135,30,34);hill(195,5,40,50);sign("Hari Parbat",-15,45,-135,18);sign("Shankaracharya",195,60,5,22);
+// Zainakadal copper market
+const zk=river.getPointAt(.64);
+for(let i=0;i<7;i++){const x=zk.x-24+i*8,z=zk.z-34;add("box",0xa4553a,x,3,z,7,6,6);add("roof",0x8c3b2d,x,6,z,8,3,7);add("box",0x3a2315,x,1.8,z+3.05,5,3.4,.2);add("box",i%2?0x2f7a6b:0xd9a13b,x,4,z+4,7,.3,2.4);
+ for(let j=0;j<5;j++){add("ico",0xc77b3a,x-2.4+j*1.2,.9,z+4.6,1.2,1.5,1.2);add("cyl",0xd99150,x-2.4+j*1.2,1.8,z+4.6,.4,.6,.4)}taken.push([x,z,7])}
+sign("Zaina Kadal Copper Market · زینہ کدل",zk.x,12,zk.z-31,36);
+// houses: brick ground floors, timber uppers, carved windows, tin roofs
+const clear=(x,z,r)=>taken.every(([a,b,c])=>(x-a)**2+(z-b)**2>(c+r)**2);
+for(let i=0,n=0;i<9000&&n<420;i++){const old=i%3==0,x=old?-140+R()*130:-175+R()*350,z=old?-80+R()*140:-140+R()*270;if(!clear(x,z,4))continue;n++;
+ const w=4+R()*3,l=5+R()*3,h=4+R()*4,a=pick([0,.3,-.3,1.57]),wall=pick([0xa4553a,0xb96a45,0x8d4a34,0xd8c3a0]);
+ add("box",wall,x,h*.3,z,w,h*.6,l,a);add("box",0x7a4c2b,x,h*.8,z,w+.5,h*.4,l+.5,a);add("box",0xf1d9a0,x,h*.8,z,w+.6,h*.22,l*.6,a);add("box",0x4a2c18,x,h*.8,z,w+.7,h*.22,.25,a);
+ add("roof",pick([0x8c3b2d,0x46695c,0x7d8890,0xa9492f]),x,h,z,w+1.6,2+R()*1.5,l+1.4,a);add("box",0x8d4a34,x+1,h+1.8,z,.8,2,.8);taken.push([x,z,3])}
+// chinars and poplars
+for(let i=0,n=0;i<5000&&n<260;i++){const x=-200+R()*400,z=-170+R()*330;if(!clear(x,z,3))continue;n++;
+ if(n%4==0){add("cyl",0x6b4a2f,x,1,z,.6,2,.6);add("cone",0x5d8a3f,x,6,z,2.4,10,2.4)}
+ else{const c=pick([0x4f8a3a,0x6a9a3f,0xc8702c,0xb5452a,0xd99a2b]);add("cyl",0x6b4a2f,x,2,z,1.1,4,1.1);for(const[a,y,b,s]of[[0,6,0,6],[2,5,1,4],[-2,5,-1,4.4]])add("ico",c,x+a,y,z+b,s,s*.8,s)}taken.push([x,z,2.5])}
+// mountains with snow caps
+for(let i=0;i<46;i++){const a=i/46*6.283,r=380+R()*130,h=90+R()*120,w=130+R()*90,x=Math.cos(a)*r,z=Math.sin(a)*r;add("cone",pick([0x6d7f95,0x7b8ca3,0x5f7488]),x,h/2,z,w,h,w,a);add("cone",0xf5f8fc,x,h*.79,z,w*.43,h*.43,w*.43,a)}
+for(const k in bins){const a=bins[k],m=new T.InstancedMesh(G[k],new T.MeshLambertMaterial({flatShading:true}),a.length),col=new T.Color();a.forEach(([mx,c],i)=>{m.setMatrixAt(i,mx);m.setColorAt(i,col.setHex(c))});m.castShadow=m.receiveShadow=true;m.frustumCulled=false;S.add(m)}
+ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true; // static city: draw shadows once
+function vehicle(type,color){const g=new T.Group,b=(w,h,l,c,y,z=0)=>{const m=new T.Mesh(G.box,M(c));m.scale.set(w,h,l);m.position.set(0,y,z);g.add(m)};
+ const L=type=="bus"?9:5;b(2.6,1.2,L,color,1.3);b(2.4,1.1,type=="bus"?8.6:2.6,0x2c4a5a,2.4,type=="bus"?0:-.3);b(2.5,.25,type=="bus"?8.8:2.4,color,3.05,type=="bus"?0:-.3);
+ b(2.9,.8,.9,0x151515,.7,L*.3);b(2.9,.8,.9,0x151515,.7,-L*.3);b(2,.3,.1,0xfff0b0,1.4,L/2);b(2,.3,.1,0xd0202a,1.4,-L/2);S.add(g);return g}
+const traffic=Array.from({length:18},(_,i)=>{const cv=lanes[i%4],bus=i%5==0;return{g:vehicle(bus?"bus":"car",bus?0x2f6fb0:pick([0xf2f2ee,0xf0b414,0xb3262c,0x9aa4ac])),cv,u:R(),dir:i%8<4?1:-1,len:cv.getLength(),v:bus?9:14}});
+// mission areas
+const zones=[["Lal Chowk",48,70,"Collect a parcel at the clock tower."],["Copper Market",zk.x,zk.z-22,"Choose a samovar from the coppersmith."],["Jamia Masjid",-55,-30,"Return a lost shawl near the gate."],["Dal Lake",90,-40,"Meet the boatman by the houseboats."],["Hari Parbat",-15,-100,"Take a photo below the fort."]];
+const rings=zones.map(([n,x,z,t])=>{const r=new T.Mesh(new T.TorusGeometry(6,.7,6,24),new T.MeshBasicMaterial({color:0xffcf3f}));r.rotation.x=Math.PI/2;r.position.set(x,2,z);S.add(r);
+ const b=document.createElement("button");b.textContent=n;$("top").append(b);b.onclick=()=>{look.set(x,0,z);dist=110;me.position.set(x,0,z+12);heading=Math.PI;$("msg").textContent=n+": "+t};return r});
+const me=vehicle("car",0x1fa37a);me.position.set(30,0,85);
+let drive=false,yaw=.5,pitch=.75,dist=330,heading=Math.PI,speed=0,done=new Set();const look=V(0,0),keys={},pts=new Map();let pinch=0;
+$("mode").onclick=()=>{drive=!drive;$("mode").textContent=drive?"Overview":"Drive";$("pad").style.display=drive?"grid":"none";$("msg").textContent=drive?"Drive into a gold ring. Arrows or WASD.":"Drag to turn, pinch or scroll to zoom."};
+for(const b of document.querySelectorAll("[data-k]")){b.onpointerdown=()=>keys[b.dataset.k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[b.dataset.k]=0}
+const alias={arrowup:"w",arrowdown:"s",arrowleft:"a",arrowright:"d"};onkeydown=onkeyup=e=>{const k=e.key.toLowerCase();keys[alias[k]||k]=e.type=="keydown"};
+const el=ren.domElement,zoom=f=>dist=Math.max(40,Math.min(600,dist*f));
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])};el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0};
+el.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==2){const[a,b]=[...pts.values()],h=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/h);pinch=h}else{yaw-=(e.clientX-o[0])*.006;pitch=Math.max(.2,Math.min(1.4,pitch+(e.clientY-o[1])*.005))}};
+el.onwheel=e=>zoom(e.deltaY>0?1.1:.9);
+onresize=()=>{ren.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.fov=C.aspect<1?70:55;C.updateProjectionMatrix()};onresize();
+let last=0;requestAnimationFrame(function f(ms){requestAnimationFrame(f);const dt=Math.min(.05,(ms-last)/1000);last=ms;
+ for(const c of traffic){c.u+=c.dir*c.v*dt/c.len;if(c.cv.closed)c.u=(c.u+1)%1;else if(c.u>1||c.u<0){c.u=Math.max(0,Math.min(1,c.u));c.dir*=-1}
+  const p=c.cv.getPointAt(c.u),t=c.cv.getTangentAt(c.u).multiplyScalar(c.dir);c.g.position.set(p.x+t.z*2.2,0,p.z-t.x*2.2);c.g.rotation.y=Math.atan2(t.x,t.z)}
+ rings.forEach(r=>r.scale.setScalar(1+Math.sin(ms/300)*.1));
+ if(drive){speed+=(((keys.w?26:0)-(keys.s?10:0))-speed)*dt*2;heading+=((keys.a?1:0)-(keys.d?1:0))*dt*2*Math.max(-1,Math.min(1,speed/8));
+  me.position.x+=Math.sin(heading)*speed*dt;me.position.z+=Math.cos(heading)*speed*dt;me.rotation.y=heading;
+  zones.forEach(([n,x,z,t],i)=>{if(Math.hypot(me.position.x-x,me.position.z-z)<7&&!done.has(i)){done.add(i);rings[i].material.color.set(0x35d07f);$("msg").textContent=`${n} done (${done.size}/5). ${t}`}});
+  C.position.set(me.position.x-Math.sin(heading)*22,11,me.position.z-Math.cos(heading)*22);C.lookAt(me.position.x,3,me.position.z)}
+ else{me.rotation.y=heading;C.position.set(look.x+Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,look.z+Math.cos(yaw)*Math.cos(pitch)*dist);C.lookAt(look)}
+ ren.render(S,C)});
+</script>
