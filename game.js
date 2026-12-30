@@ -49,7 +49,9 @@ function interior(h){const g=new T.Group,[x,z]=h.c,shape=new T.Shape(h.pts.map(p
  else if(/shop|market|fuel/.test(h.kind)){box(2.4,1,.6,wood,x,.5,z,g);person(x,z-.8,g,"shop").rotation.y=-Math.PI/2;for(let i=-3;i<4;i++)box(.3,.3,.3,M(R()*0xffffff),x+i*.34,1.15,z,g)}
  else{box(2.4,.08,1.8,M(0x8e2f3c),x,.08,z,g);box(.4,.45,.4,M(0xb08d57),x,.3,z,g)}
  world.add(g);return g}
-function addRoad(type,bridge,p){const w=/trunk|primary/.test(type)?4.5:/foot|path|steps/.test(type)?.8:2.6,y=bridge?.35:.05+w*.004,v=[];
+function addRoad(type,bridge,p){if(type=="rail"){for(let i=1;i<p.length;i++){const[a,b]=[p[i-1],p[i]],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,g=new T.Group;g.position.set(a[0],bridge?.4:0,a[1]);g.rotation.y=-Math.atan2(dz,dx);world.add(g);
+ box(l,.1,2.6,M(0x6f665c),l/2,.05,0,g);for(const s of[-.8,.8])box(l,.14,.1,M(0x9aa0a6),l/2,.17,s,g);for(let x=0;x<l;x+=1.4)box(.3,.08,2.2,wood,x,.12,0,g)}return}
+ const w=/motorway|trunk|primary/.test(type)?4.5:/foot|path|steps/.test(type)?.8:2.6,y=bridge?.35:.05+w*.004,v=[];
  for(let i=1;i<p.length;i++){const[a,b]=[p[i-1],p[i]],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l*w,nz=dx/l*w;
   v.push(a[0]+nx,y,a[1]+nz,a[0]-nx,y,a[1]-nz,b[0]+nx,y,b[1]+nz,b[0]+nx,y,b[1]+nz,a[0]-nx,y,a[1]-nz,b[0]-nx,y,b[1]-nz)}
  tris(v,road,world);if(w>1&&p.length>1)roads.push({p,major:w>4})}
@@ -57,6 +59,7 @@ function chinar(x,z){box(.5,3,.5,wood,x,1.5,z,world);const c=new T.Mesh(new T.Ic
 let nodes={};
 function tower(x,z){box(3,9,3,brick,x,4.5,z,world);for(const d of[1.52,-1.52]){const f=new T.Mesh(new T.CircleGeometry(.8,20),M(0xfff6dd));f.position.set(x,7.6,z+d);world.add(f);box(.08,.6,.05,wood,x,7.85,z+d*1.01,world)}
  const c=new T.Mesh(new T.ConeGeometry(2.6,2,4),tin);c.position.set(x,10,z);c.rotation.y=Math.PI/4;world.add(c);walls.push({a:[x-1.5,z],b:[x+1.5,z]})}
+function station(x,z){box(22,.5,4,M(0x9b9288),x,.25,z+5,world);box(10,4,5,brick,x,2,z+10,world);box(11,.4,6,tin,x,4.2,z+10,world);box(18,.2,3,tin2,x,3,z+5,world);for(let i=-8;i<=8;i+=4)box(.15,2.5,.15,wood,x+i,1.75,z+5,world)}
 function houseboat(x,z){box(11,.7,4,wood,x,.35,z,world);box(8,2,3.2,M(0x8a5a32),x,1.7,z,world);for(let i=-3;i<4;i++)for(const d of[1.62,-1.62])box(.6,.9,.05,glass,x+i,1.8,z+d,world);box(9,.3,3.8,tin,x,2.85,z,world)}
 function populate(){nodes={};roads.forEach(r=>r.p.forEach((p,i)=>(nodes[p.map(Math.round)]||(nodes[p.map(Math.round)]=[])).push([r,i])));tower(...xz([34.0719,74.8096]));setTimeout(scatter);const n={};roads.filter(r=>r.major).forEach(r=>r.p.forEach(p=>{const k=p.map(Math.round);n[k]=(n[k]||0)+1}));
  Object.keys(n).filter(k=>n[k]>2).slice(0,20).forEach(k=>{const[x,z]=k.split(",").map(Number);box(.15,4,.15,wood,x+4,2,z+4,world);lights.push({x,z,m:box(.5,.5,.5,M(0),x+4,4.2,z+4,world)})});
@@ -69,13 +72,13 @@ function sample(){$("info").title="sample";
  addRoad("primary",0,[[-90,8],[-40,2],[0,6],[50,0],[100,12]]);addRoad("residential",0,[[0,6],[4,-30],[18,-60],[14,-90]]);addRoad("residential",0,[[0,6],[-6,40],[-30,70]]);
  ["house","shop","mosque","hospital","police","shop","house","house"].forEach((k,i)=>{const x=-60+i*16,z=i%2?22:-14;building(k,[[x,z],[x+10,z],[x+10,z+9],[x,z+9]].map(p=>p))});
  houseboat(-25,-35);houseboat(-25,-48);pois=houses.map(h=>({name:"sample "+h.kind,c:h.c}));populate()}
-async function loadAt(lat,lon){if(loading)return;loading=true;const ky=Math.floor(lat/.01),kx=Math.floor(lon/.01),ts=[];
- for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const k=(ky+a)+"_"+(kx+b);if(index.tiles.includes(k))ts.push(await(await fetch("data/"+k+".json")).json())}
- reset();cur=ky+"_"+kx;
+async function loadAt(lat,lon){if(loading)return;loading=true;const ky=Math.floor(lat/.01),kx=Math.floor(lon/.01),ts=index.live?[await liveTile(lat,lon)]:[];
+ if(!index.live)for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const k=(ky+a)+"_"+(kx+b);if(index.tiles.includes(k))ts.push(await(await fetch("data/"+k+".json")).json())}
+ reset();cur=cell(lat,lon);if(car)world.add(car);
  for(const t of ts){t.w.forEach(p=>{const s=new T.Shape(p.map(q=>{const[x,z]=xz(q);return new T.Vector2(x,z)}));const m=new T.Mesh(new T.ShapeGeometry(s),water);m.rotation.x=Math.PI/2;m.position.y=.04;world.add(m)});
   t.r.forEach(([k,br,p])=>addRoad(k,br,p.map(xz)));
   t.b.forEach(([k,p])=>building(k,p.slice(0,-1).map(xz)));
-  t.p.forEach(([k,name,a,o])=>{pois.push({name:name||k,kind:k,c:xz([a,o])});if(/houseboat/.test(k))houseboat(...xz([a,o]))})}
+  t.p.forEach(([k,name,a,o])=>{pois.push({name:name||k,kind:k,c:xz([a,o])});if(/houseboat/.test(k))houseboat(...xz([a,o]));if(k=="station"||k=="halt")station(...xz([a,o]))})}
  populate();loading=false}
 function go(d){const c=index?index.places[d]:null;[P.x,P.z]=c?xz(c):[0,4];if(c)loadAt(...c);else{reset();sample()}}
 let tmr;function say(t){$("say").textContent=t;$("say").style.display="block";clearTimeout(tmr);tmr=setTimeout(()=>$("say").style.display="none",6000)}
@@ -143,9 +146,44 @@ let last=0;function frame(ms){requestAnimationFrame(frame);const dt=Math.min(.05
   const dead=who||b.m.position.y<0||hit(b.m.position.x,b.m.position.z);if(dead)S.remove(b.m);return!dead});
  for(const l of layers){for(let i=1;i<l.a.length;i+=3){l.a[i]-=dt*l.v;if(l.a[i]<0)l.a[i]=20}l.g.attributes.position.needsUpdate=true;l.p.position.set(P.x,0,P.z)}
  if(target&&near(target.c,8)){money+=150;target=null;const c=story[chapter++%10];say(tr("done")+($("lang").value=="en"?" "+c[1]:""))}
- if(index&&!loading){const lat=O[0]-P.z/111000,lon=O[1]+P.x/92200;if(Math.floor(lat/.01)+"_"+Math.floor(lon/.01)!=cur)loadAt(lat,lon)}
- $("info").textContent=`♥${Math.round(health)} ₹${money} ${hand?name(hand.userData.f):""} +${bag.length} ${["❄","✿","☀","🍁"][season]} ${now.toTimeString().slice(0,5)}`+(index?" © OpenStreetMap":" · SAMPLE, not real map")+(target?` · ${target.name} ${Math.round(Math.hypot(target.c[0]-P.x,target.c[1]-P.z))}m`:"");
+ if(index&&!loading){const lat=O[0]-P.z/111000,lon=O[1]+P.x/92200;if(cell(lat,lon)!=cur)loadAt(lat,lon)}
+ $("info").textContent=`♥${Math.round(health)} ₹${money} ${hand?name(hand.userData.f):""} +${bag.length} ${["❄","✿","☀","🍁"][season]} ${now.toTimeString().slice(0,5)}`+(index?(index.live?" © MapTiler":"")+" © OpenStreetMap":" · SAMPLE, not real map")+(target?` · ${target.name} ${Math.round(Math.hypot(target.c[0]-P.x,target.c[1]-P.z))}m`:"");
  ren.render(S,C)}
+const map=document.createElement("canvas");map.style.cssText="position:fixed;inset:0;margin:auto;background:#e9e4d4;display:none;z-index:5";document.body.append(map);map.onclick=()=>map.style.display="none";
+let over;fetch("data/overview.json").then(r=>r.json()).then(j=>over=j).catch(()=>{});
+function showMap(){if(!over)return say("Real map not downloaded yet: run Bake map on GitHub.");map.width=innerWidth-16;map.height=innerHeight-16;map.style.display="block";
+ const g=map.getContext("2d"),all=over.r.flatMap(r=>r[1]),lat=all.map(p=>p[0]),lon=all.map(p=>p[1]),mn=a=>a.reduce((x,y)=>Math.min(x,y)),mx=a=>a.reduce((x,y)=>Math.max(x,y)),a=mn(lat),b=mx(lat),c=mn(lon),d=mx(lon),k=Math.min(map.width/(d-c)/.83,map.height/(b-a))*.94;
+ const pt=([la,lo])=>[map.width/2+(lo-(c+d)/2)*k*.83,map.height/2-(la-(a+b)/2)*k];
+ for(const[t,p]of over.r){g.beginPath();p.forEach((q,i)=>g[i?"lineTo":"moveTo"](...pt(q)));g.setLineDash(t=="rail"?[6,4]:[]);g.strokeStyle=t=="rail"?"#111":/motorway|trunk/.test(t)?"#c0392b":/primary/.test(t)?"#e08a1e":"#8a8170";g.lineWidth=/motorway|trunk/.test(t)?3:1.5;g.stroke()}
+ g.font="12px sans-serif";for(const[n,la,lo]of over.s){const[x,y]=pt([la,lo]);g.fillStyle="#17343b";g.fillRect(x-4,y-4,8,8);g.fillText(n,x+6,y+4)}
+ const[x,y]=pt([O[0]-P.z/111000,O[1]+P.x/92200]);g.fillStyle="#1f6feb";g.beginPath();g.arc(x,y,7,0,7);g.fill();g.fillStyle="#111";g.fillText("© OpenStreetMap contributors",8,map.height-8)}
+{const btn=document.createElement("button");btn.textContent="🗺";btn.onclick=showMap;$("btn").append(btn);acts.m=showMap}
+// Live map from MapTiler vector tiles (OpenMapTiles layer names), used when no baked data exists
+const STYLE="https://api.maptiler.com/maps/01a2c517-122b-7737-9191-b9a8fdcd921e/style.json?key=h2kDxf0iXoZrVdTnB99X",cache={};let tileURL,origin=[0,0];
+function proto(u){let i=0;const num=()=>{let v=0,m=1,b;do{b=u[i++];v+=(b&127)*m;m*=128}while(b&128);return v},out=[];
+ while(i<u.length){const t=num(),f=t>>>3,w=t&7;if(w==0)out.push([f,num()]);else if(w==2){const n=num();out.push([f,u.subarray(i,i+=n)])}else i+=w==1?8:4}return out}
+const ints=u=>{const a=[];let v=0,m=1;for(const b of u){v+=(b&127)*m;m*=128;if(b<128){a.push(v);v=0;m=1}}return a},txt=u=>new TextDecoder().decode(u),zz=v=>v&1?-(v+1)/2:v/2;
+function decode(buf,x,y){const L={};for(const[f,l]of proto(new Uint8Array(buf))){if(f!=3)continue;const F=proto(l),all=n=>F.filter(a=>a[0]==n).map(a=>a[1]),ext=all(5)[0]||4096,keys=all(3).map(txt),vals=all(4).map(v=>{const[k,d]=proto(v)[0]||[];return k==1?txt(d):d});
+ const ll=([a,b])=>[Math.atan(Math.sinh(Math.PI*(1-2*(y+b/ext)/16384)))*180/Math.PI,(x+a/ext)/16384*360-180];
+ L[txt(all(1)[0])]=all(2).map(raw=>{const q=proto(raw),get=n=>(q.find(a=>a[0]==n)||[0,[]])[1],tags=ints(get(2)),c=ints(get(4)),p={},parts=[];
+  for(let i=0;i<tags.length;i+=2)p[keys[tags[i]]]=vals[tags[i+1]];
+  let X=0,Y=0,cur;for(let i=0;i<c.length;){const cmd=c[i]&7,n=c[i++]>>3;if(cmd==7){cur.push(cur[0]);continue}for(let k=0;k<n;k++){X+=zz(c[i++]);Y+=zz(c[i++]);if(cmd==1)parts.push(cur=[]);cur.push([X,Y])}}
+  const type=(q.find(a=>a[0]==3)||[0,0])[1],outer=r=>r.reduce((s,a,i)=>{const b=r[(i+1)%r.length];return s+a[0]*b[1]-b[0]*a[1]},0)>0;
+  return{p,parts:(type==3?parts.filter(outer):parts).map(r=>r.map(ll))}})}return L}
+async function liveTile(lat,lon){const r=Math.PI/180,tx=Math.floor((lon+180)/360*16384),ty=Math.floor((1-Math.asinh(Math.tan(lat*r))/Math.PI)/2*16384),jobs=[];
+ for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const x=tx+a,y=ty+b,k=x+"/"+y;jobs.push(cache[k]||(cache[k]=fetch(tileURL.replace("{z}",14).replace("{x}",x).replace("{y}",y)).then(q=>{if(!q.ok)throw q.status;return q.arrayBuffer()}).then(d=>decode(d,x,y)).catch(e=>{delete cache[k];return{}})))}
+ const tiles=await Promise.all(jobs),t={w:[],r:[],b:[],p:[]},me=xz([lat,lon]),dist=q=>{const[x,z]=xz(q);return Math.hypot(x-me[0],z-me[1])},each=(n,f)=>tiles.forEach(L=>(L[n]||[]).forEach(f));
+ each("poi",e=>{const q=e.parts[0]&&e.parts[0][0],c=e.p.class,s=e.p.subclass;if(!q||dist(q)>900)return;const k=c=="railway"&&/station|halt/.test(s)?"station":s=="muslim"?"mosque":c=="shop"||c=="grocery"?"shop":c||"place";t.p.push([k,e.p["name:en"]||e.p.name||k,q[0],q[1]])});
+ each("transportation",e=>{const c=e.p.class;if(e.p.brunnel=="tunnel"||c=="ferry")return;const k=c=="rail"?"rail":c=="path"||c=="track"?"footway":/motorway|trunk|primary/.test(c)?c:"residential";
+  e.parts.forEach(l=>{if(l.some(q=>dist(q)<800))t.r.push([k,+(e.p.brunnel=="bridge"),l])})});
+ each("water",e=>e.parts.forEach(l=>{if(l.some(q=>dist(q)<900))t.w.push(l)}));
+ const b=[];each("building",e=>e.parts.forEach(l=>{const d=dist(l[0]);if(d<350)b.push([d,l])}));
+ b.sort((a,c)=>a[0]-c[0]).slice(0,140).forEach(([d,l])=>{const at=xz(l[0]),poi=t.p.find(p=>{const[x,z]=xz([p[2],p[3]]);return Math.hypot(x-at[0],z-at[1])<22});t.b.push([poi?poi[0]:"house",l])});
+ if(!t.r.length)say("Map tiles did not load. Check the MapTiler key and internet.");return t}
+async function live(){try{const s=await(await fetch(STYLE)).json(),src=Object.values(s.sources).filter(v=>v.type=="vector"),v=src.find(v=>/v3|openmaptiles|planet/.test(v.url||v.tiles))||src[0];
+ tileURL=(v.tiles||(await(await fetch(v.url)).json()).tiles)[0];
+ index={live:true,places:{Srinagar:[34.0725,74.81],Ganderbal:[34.2268,74.7747],Budgam:[34.0159,74.7215],Baramulla:[34.198,74.3636],Kupwara:[34.5262,74.2546],Bandipora:[34.4196,74.637],Pulwama:[33.8716,74.8946],Shopian:[33.7172,74.834],Anantnag:[33.7311,75.1487],Kulgam:[33.644,75.0199]}}}catch(e){say("Live map unavailable; showing sample village.")}}
+const cell=(a,o)=>{const s=index.live?.003:.01;return Math.floor(a/s)+"_"+Math.floor(o/s)};
 story.forEach(([d])=>$("dist").add(new Option(d)));$("dist").onchange=()=>go($("dist").value);
-fetch("data/index.json").then(r=>r.json()).then(j=>index=j).catch(()=>{}).finally(()=>{go("Srinagar");requestAnimationFrame(frame)});
+fetch("data/index.json").then(r=>r.json()).then(j=>index=j).catch(()=>live()).finally(()=>{go("Srinagar");requestAnimationFrame(frame)});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
